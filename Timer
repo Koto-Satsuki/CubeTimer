@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cube Timer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cabin:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#e9eef2; --panel:#f8fafb; --ink:#14202b; --muted:#5b6b78; --line:#cdd7de;
+  --red:#d7263d; --green:#1fa155; --blue:#1d5fd1; --orange:#f07f1a;
+  --font:"Gill Sans MT","Gill Sans","Gill Sans Nova",Cabin,Calibri,"Trebuchet MS",system-ui,sans-serif;
+  --mono:var(--font);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){--bg:#10171d;--panel:#18222a;--ink:#e8eef2;--muted:#8fa0ad;--line:#2b3943;--blue:#5b94f0}
+}
+:root[data-theme="dark"]{--bg:#10171d;--panel:#18222a;--ink:#e8eef2;--muted:#8fa0ad;--line:#2b3943;--blue:#5b94f0}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);-webkit-tap-highlight-color:transparent;
+  padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+.app{max-width:1100px;margin:0 auto;padding:16px;display:grid;gap:16px;grid-template-columns:1fr;min-height:100%}
+@media(min-width:860px){.app{grid-template-columns:1fr 360px;grid-template-rows:auto 1fr}.top{grid-column:1/-1}}
+.top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.top h1{font-size:1.1rem;margin:0 auto 0 0;font-weight:700}
+select,button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);
+  border-radius:8px;padding:8px 12px;cursor:pointer}
+button:hover,select:hover{border-color:var(--muted)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+label.chk{display:flex;gap:6px;align-items:center;font-size:.9rem;color:var(--muted)}
+.stage{display:flex;flex-direction:column;gap:16px;min-width:0}
+.scramble{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;
+  font-family:var(--mono);font-size:clamp(1rem,2.6vw,1.35rem);line-height:1.6;letter-spacing:.04em;
+  text-align:center;word-spacing:.35em;min-height:3.6em;display:flex;align-items:center;justify-content:center;
+  white-space:pre-line}
+.scramble.long{font-size:clamp(.85rem,2vw,1.05rem);letter-spacing:.02em}
+.pad{flex:1;min-height:260px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:var(--panel);border:2px solid var(--line);border-radius:16px;user-select:none;
+  touch-action:manipulation;cursor:pointer;position:relative;transition:border-color .12s}
+.pad[data-s="holding"]{border-color:var(--red)}
+.pad[data-s="ready"]{border-color:var(--green)}
+.pad[data-s="running"]{border-color:var(--blue)}
+.time{font-family:var(--mono);font-weight:400;font-size:clamp(3.6rem,17vw,9rem);line-height:1;font-variant-numeric:tabular-nums}
+.pad[data-s="holding"] .time{color:var(--red)}
+.pad[data-s="ready"] .time{color:var(--green)}
+.pad[data-s="inspect"] .time{color:var(--orange)}
+.hint{margin-top:14px;color:var(--muted);font-size:.9rem;text-align:center;padding:0 12px}
+.toast{position:absolute;top:12px;left:12px;right:12px;margin:auto;width:fit-content;max-width:calc(100% - 24px);
+  padding:8px 14px;border-radius:999px;border:2px solid var(--green);background:var(--panel);
+  font-weight:700;font-size:.95rem;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.show{opacity:1}
+.side{display:flex;flex-direction:column;gap:16px;min-width:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+table.st{width:100%;border-collapse:collapse;font-size:.95rem}
+table.st th{font-weight:400;color:var(--muted);text-align:right;font-size:.8rem;padding:0 0 6px}
+table.st th:first-child,table.st td:first-child{text-align:left;color:var(--muted)}
+table.st td{padding:5px 0;text-align:right;font-family:var(--mono)}
+table.st td:first-child{font-family:var(--font)}
+.sum{margin-top:8px;padding-top:8px;border-top:1px solid var(--line);color:var(--muted);font-size:.85rem;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.sum span b{font-family:var(--mono);font-weight:500;color:var(--ink)}
+#chart{width:100%;height:auto;display:block}
+.ct{fill:var(--muted);font-size:11px;font-family:var(--mono)}
+.legend{display:flex;gap:14px;font-size:.8rem;color:var(--muted);margin-top:6px;flex-wrap:wrap}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.list{overflow:auto;max-height:36vh;padding:0}
+.row{display:grid;grid-template-columns:2.4rem 1fr auto;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row i{font-style:normal;color:var(--muted);font-size:.85rem}
+.row .t{font-family:var(--mono);font-size:1.05rem}
+.row .t small{color:var(--orange);margin-left:6px}
+.row button{padding:2px 8px;font-size:.8rem;margin-left:4px}
+.empty{padding:24px;text-align:center;color:var(--muted)}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+.scrwrap{display:flex;flex-direction:column;gap:8px}
+.scrbtns{display:flex;gap:8px;justify-content:center}
+.scrbtns button:disabled{opacity:.4;cursor:default}
+body.solving .top,body.solving .side,body.solving .scrwrap{opacity:.15;transition:opacity .15s}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+.modal[hidden]{display:none}
+.modal .box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;width:min(360px,100%)}
+.modal p{margin:0 0 12px;font-weight:700;line-height:1.5}
+.modal input{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:12px}
+.mbtns{display:flex;gap:8px;justify-content:flex-end}
+#mOk{background:var(--blue);border-color:var(--blue);color:#fff}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main class="app">
+  <header class="top">
+    <h1>Cube Timer</h1>
+    <select id="session" aria-label="Session"></select>
+    <button id="sNew">New</button>
+    <button id="sRename">Rename</button>
+    <button id="sDel">Delete</button>
+    <label class="chk"><input type="checkbox" id="inspect"> 15 s inspection</label>
+    <button id="theme" aria-label="Toggle dark mode">Light / Dark</button>
+  </header>
+
+  <section class="stage">
+    <div class="scrwrap">
+      <div class="scramble" id="scramble" aria-live="polite"></div>
+      <div class="scrbtns">
+        <select id="puzzle" aria-label="Scramble type">
+      <option value="222">2×2</option>
+      <option value="333">3×3</option>
+      <option value="444">4×4</option>
+      <option value="555">5×5</option>
+      <option value="pyra">Pyraminx</option>
+      <option value="skewb">Skewb</option>
+      <option value="mega">Megaminx</option>
+    </select>
+        <button id="scrPrev">Previous scramble</button>
+        <button id="scrNext">Next scramble</button>
+      </div>
+    </div>
+    <div class="pad" id="pad" data-s="idle" tabindex="0" role="button" aria-label="Timer">
+      <div class="toast" id="toast" role="status"></div>
+      <div class="time" id="time">0.00</div>
+      <div class="hint" id="hint"></div>
+    </div>
+  </section>
+
+  <aside class="side">
+    <div class="card">
+      <table class="st">
+        <thead><tr><th></th><th>Current</th><th>Best</th></tr></thead>
+        <tbody>
+          <tr><td>Single</td><td id="cS">–</td><td id="bS">–</td></tr>
+          <tr><td>Ao5</td><td id="c5">–</td><td id="b5">–</td></tr>
+          <tr><td>Ao12</td><td id="c12">–</td><td id="b12">–</td></tr>
+          <tr><td>Ao100</td><td id="c100">–</td><td id="b100">–</td></tr>
+        </tbody>
+      </table>
+      <div class="sum">
+        <span><b id="sCount">0</b> solves</span>
+        <span>Mean <b id="sMean">–</b></span>
+        <span>Worst <b id="sWorst">–</b></span>
+      </div>
+    </div>
+    <div class="card">
+      <svg id="chart" viewBox="0 0 400 190" role="img" aria-label="Trend of the last 100 solves"></svg>
+      <div class="legend">
+        <span><i style="background:var(--muted)"></i>Single</span>
+        <span><i style="background:var(--blue)"></i>Ao5</span>
+        <span><i style="background:var(--orange)"></i>Ao12</span>
+      </div>
+    </div>
+    <div class="card list" id="list"></div>
+    <div class="tools">
+      <button id="undo">Delete last</button>
+      <button id="csv">Export CSV</button>
+      <button id="clear">Clear session</button>
+    </div>
+  </aside>
+</main>
+
+<div class="modal" id="modal" hidden>
+  <div class="box" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+    <p id="mTitle"></p>
+    <input id="mInput" type="text" maxlength="30" autocomplete="off">
+    <div class="mbtns"><button id="mCancel">Cancel</button><button id="mOk">OK</button></div>
+  </div>
+</div>
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var PUZ={'222':'2×2','333':'3×3','444':'4×4','555':'5×5','pyra':'Pyraminx','skewb':'Skewb','mega':'Megaminx'};
+  var KEY='cubetimer.v2', HOLD_MS=300;
+  var pad=$('pad'), timeEl=$('time'), hint=$('hint');
+
+  /* ---------- storage ---------- */
+  function uid(){return 's'+Date.now().toString(36)+Math.floor(Math.random()*46656).toString(36)}
+  function load(){
+    try{var d=JSON.parse(localStorage.getItem(KEY)); if(d&&d.sessions&&d.sessions.length) return d}catch(e){}
+    var d={sessions:[],cur:null,inspect:false};
+    try{
+      var old=JSON.parse(localStorage.getItem('cubetimer.v1'));
+      if(old) Object.keys(old).forEach(function(p){
+        if(PUZ[p]&&old[p]&&old[p].length) d.sessions.push({id:uid(),name:PUZ[p]+' 1',puzzle:p,solves:old[p]});
+      });
+    }catch(e){}
+    if(!d.sessions.length) d.sessions.push({id:uid(),name:'3×3 1',puzzle:'333',solves:[]});
+    d.cur=d.sessions[0].id; return d;
+  }
+  var data=load();
+  function save(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}}
+  try{var th=localStorage.getItem('cubetimer.theme'); if(th) document.documentElement.setAttribute('data-theme',th)}catch(e){}
+  function cs(){for(var i=0;i<data.sessions.length;i++) if(data.sessions[i].id===data.cur) return data.sessions[i]; data.cur=data.sessions[0].id; return data.sessions[0]}
+  function solves(){return cs().solves}
+
+  /* ---------- scrambles ---------- */
+  var FACES=['U','D','L','R','F','B'], AXIS={U:0,D:0,L:1,R:1,F:2,B:2}, MODS=['','\'','2'];
+  function pick(a){return a[Math.floor(Math.random()*a.length)]}
+  function cube(len,faces){
+    var out=[],last='',last2='';
+    while(out.length<len){
+      var f=pick(faces),a=AXIS[f[0]];
+      if(f===last) continue;
+      if(a===AXIS[last]&&a===AXIS[last2]) continue;
+      out.push(f+pick(MODS)); last2=last; last=f;
+    }
+    return out.join(' ');
+  }
+  function wide(len){
+    var set=['U','D','L','R','F','B','Uw','Dw','Lw','Rw','Fw','Bw'],out=[],last='';
+    while(out.length<len){var m=pick(set); if(m[0]===last) continue; out.push(m+pick(MODS)); last=m[0]}
+    return out.join(' ');
+  }
+  function simple(len,letters){
+    var out=[],last='';
+    while(out.length<len){var m=pick(letters); if(m===last) continue; out.push(m+(Math.random()<.5?'':'\'')); last=m}
+    return out;
+  }
+  function genScramble(p){
+    if(p==='222') return cube(9,['U','R','F']);
+    if(p==='333') return cube(20,FACES);
+    if(p==='444') return wide(40);
+    if(p==='555') return wide(60);
+    if(p==='skewb') return simple(9,['U','R','L','B']).join(' ');
+    if(p==='pyra'){
+      var m=simple(10,['U','L','R','B']);
+      ['u','l','r','b'].forEach(function(t){var r=Math.floor(Math.random()*3); if(r===1) m.push(t); if(r===2) m.push(t+'\'')});
+      return m.join(' ');
+    }
+    if(p==='mega'){
+      var lines=[];
+      for(var l=0;l<7;l++){
+        var s=[]; for(var i=0;i<10;i++) s.push((i%2?'D':'R')+(Math.random()<.5?'++':'--'));
+        s.push(Math.random()<.5?'U':'U\''); lines.push(s.join(' '));
+      }
+      return lines.join('\n');
+    }
+    return cube(20,FACES);
+  }
+  var scramble='', scrHist=[], scrIdx=-1;
+  function showScramble(){
+    var el=$('scramble'); el.textContent=scramble;
+    el.className='scramble'+((cs().puzzle==='444'||cs().puzzle==='555'||cs().puzzle==='mega')?' long':'');
+    $('scrPrev').disabled=scrIdx<=0;
+  }
+  function newScramble(reset){
+    if(reset){scrHist=[];}
+    scramble=genScramble(cs().puzzle);
+    scrHist.push(scramble);
+    if(scrHist.length>50) scrHist.shift();
+    scrIdx=scrHist.length-1;
+    showScramble();
+  }
+  $('scrPrev').addEventListener('click',function(e){
+    e.target.blur();
+    if(state==='running'||scrIdx<=0) return;
+    scrIdx--; scramble=scrHist[scrIdx]; showScramble();
+  });
+  $('scrNext').addEventListener('click',function(e){
+    e.target.blur();
+    if(state==='running') return;
+    if(scrIdx<scrHist.length-1){scrIdx++; scramble=scrHist[scrIdx]; showScramble();}
+    else newScramble();
+  });
+
+  /* ---------- stats ---------- */
+  function fmt(ms){
+    if(ms==null) return '–';
+    if(ms===Infinity) return 'DNF';
+    var cs_=Math.floor(ms/10), s=Math.floor(cs_/100), c=cs_%100, m=Math.floor(s/60);
+    var cc=(c<10?'0':'')+c;
+    return m>0 ? m+':'+((s%60)<10?'0':'')+(s%60)+'.'+cc : s+'.'+cc;
+  }
+  function eff(s){return s.pen==='DNF'?Infinity:s.t+(s.pen||0)}
+  function avgWin(list){
+    var v=list.map(eff).sort(function(a,b){return a-b}).slice(1,-1);
+    if(v.indexOf(Infinity)>-1) return Infinity;
+    return v.reduce(function(a,b){return a+b},0)/v.length;
+  }
+  function avgOf(arr,n){return arr.length<n?null:avgWin(arr.slice(-n))}
+  function bestAvg(arr,n){
+    var best=null;
+    for(var e=n-1;e<arr.length;e++){
+      var a=avgWin(arr.slice(e-n+1,e+1));
+      if(a!==Infinity&&(best===null||a<best)) best=a;
+    }
+    return best;
+  }
+  function checkPB(prev,cur){
+    var msgs=[], e=eff(cur[cur.length-1]);
+    if(prev.length&&e!==Infinity){
+      var pv=prev.map(eff).filter(isFinite);
+      if(pv.length&&e<Math.min.apply(null,pv)) msgs.push('Single '+fmt(e));
+    }
+    [5,12,100].forEach(function(n){
+      if(cur.length>=n){
+        var a=avgOf(cur,n), b=bestAvg(prev,n);
+        if(b!==null&&a!==Infinity&&a<b) msgs.push('Ao'+n+' '+fmt(a));
+      }
+    });
+    if(msgs.length) toast('New PB: '+msgs.join(', '));
+  }
+  var toastT;
+  function toast(msg){
+    var el=$('toast'); el.textContent=msg; el.classList.add('show');
+    clearTimeout(toastT); toastT=setTimeout(function(){el.classList.remove('show')},4500);
+  }
+
+  /* ---------- chart ---------- */
+  function chart(){
+    var svg=$('chart'), all=solves(), n=Math.min(all.length,100), off=all.length-n, arr=all.slice(off);
+    if(n<2){svg.innerHTML='<text x="200" y="95" text-anchor="middle" class="ct">Trend appears after two solves</text>';return}
+    var ao5=[],ao12=[],vals=[];
+    arr.forEach(function(s,j){
+      var i=off+j;
+      ao5.push(i>=4?avgWin(all.slice(i-4,i+1)):null);
+      ao12.push(i>=11?avgWin(all.slice(i-11,i+1)):null);
+      vals.push(eff(s));
+    });
+    var pool=vals.concat(ao5,ao12).filter(function(v){return v!==null&&v!==Infinity});
+    if(!pool.length){svg.innerHTML='<text x="200" y="95" text-anchor="middle" class="ct">No valid solves yet</text>';return}
+    var lo=Math.min.apply(null,pool), hi=Math.max.apply(null,pool);
+    if(hi-lo<1000){hi+=500;lo=Math.max(0,lo-500)}
+    var pad_=(hi-lo)*.08; lo=Math.max(0,lo-pad_); hi+=pad_;
+    var L=44,R=392,T=10,B=172,W=R-L,H=B-T;
+    var X=function(j){return L+j*W/(n-1)}, Y=function(v){return T+(hi-v)/(hi-lo)*H};
+    var out='';
+    for(var g=0;g<3;g++){
+      var v=lo+(hi-lo)*g/2, y=Y(v).toFixed(1);
+      out+='<line x1="'+L+'" x2="'+R+'" y1="'+y+'" y2="'+y+'" stroke="var(--line)" stroke-width="1"/>'+
+           '<text x="'+(L-6)+'" y="'+(+y+4)+'" text-anchor="end" class="ct">'+fmt(v)+'</text>';
+    }
+    function path(series,color){
+      var d='',pen=false;
+      series.forEach(function(v,j){
+        if(v===null||v===Infinity){pen=false;return}
+        d+=(pen?'L':'M')+X(j).toFixed(1)+' '+Y(v).toFixed(1)+' '; pen=true;
+      });
+      return d?'<path d="'+d+'" fill="none" stroke="'+color+'" stroke-width="2" stroke-linejoin="round"/>':'';
+    }
+    vals.forEach(function(v,j){
+      if(v===Infinity) out+='<text x="'+X(j).toFixed(1)+'" y="'+(T+8)+'" text-anchor="middle" class="ct">×</text>';
+      else out+='<circle cx="'+X(j).toFixed(1)+'" cy="'+Y(v).toFixed(1)+'" r="2.4" fill="var(--muted)" opacity=".75"/>';
+    });
+    out+=path(ao12,'var(--orange)')+path(ao5,'var(--blue)');
+    out+='<text x="'+L+'" y="186" class="ct">#'+(off+1)+'</text><text x="'+R+'" y="186" text-anchor="end" class="ct">#'+all.length+'</text>';
+    svg.innerHTML=out;
+  }
+
+  /* ---------- render ---------- */
+  function renderSessions(){
+    var sel=$('session'); sel.innerHTML='';
+    data.sessions.forEach(function(s){
+      var o=document.createElement('option'); o.value=s.id; o.textContent=s.name; sel.appendChild(o);
+    });
+    sel.value=data.cur; $('puzzle').value=cs().puzzle;
+  }
+  function render(){
+    var arr=solves(), vals=arr.map(eff), ok=vals.filter(isFinite);
+    $('sCount').textContent=arr.length;
+    $('sMean').textContent=ok.length?fmt(ok.reduce(function(a,b){return a+b},0)/ok.length):'–';
+    $('sWorst').textContent=ok.length?fmt(Math.max.apply(null,ok)):'–';
+    $('cS').textContent=arr.length?fmt(vals[vals.length-1]):'–';
+    $('bS').textContent=ok.length?fmt(Math.min.apply(null,ok)):'–';
+    [5,12,100].forEach(function(n){
+      $('c'+n).textContent=fmt(avgOf(arr,n));
+      $('b'+n).textContent=fmt(bestAvg(arr,n));
+    });
+    var list=$('list'); list.innerHTML='';
+    if(!arr.length){list.innerHTML='<div class="empty">No solves yet. Complete your first solve.</div>';chart();return}
+    for(var i=arr.length-1;i>=0;i--){
+      (function(i){
+        var s=arr[i], r=document.createElement('div'); r.className='row';
+        r.innerHTML='<i>'+(i+1)+'</i><span class="t">'+fmt(eff(s))+(s.pen===2000?'<small>+2</small>':'')+'</span><span></span>';
+        var box=r.lastChild;
+        [['+2',function(){s.pen=s.pen===2000?0:2000}],
+         ['DNF',function(){s.pen=s.pen==='DNF'?0:'DNF'}],
+         ['✕',function(){arr.splice(i,1)}]].forEach(function(b){
+          var el=document.createElement('button'); el.textContent=b[0];
+          el.setAttribute('aria-label',b[0]==='✕'?'Delete solve '+(i+1):'Solve '+(i+1)+' '+b[0]);
+          el.addEventListener('click',function(ev){ev.stopPropagation();b[1]();save();render()});
+          box.appendChild(el);
+        });
+        list.appendChild(r);
+      })(i);
+    }
+    chart();
+  }
+
+  /* ---------- timer state machine ---------- */
+  var state='idle', holdTimer=null, startTs=0, raf=0, inspTs=0, inspRaf=0, inspPen=0, fromInspect=false;
+  function idleHint(){
+    return data.inspect?'Press Space (or tap here) to start inspection'
+      :'Hold Space (or press and hold here) until green, release to start';
+  }
+  function setState(s){
+    state=s; pad.setAttribute('data-s',s);
+    document.body.classList.toggle('solving',s==='running');
+    hint.textContent={idle:idleHint(),holding:'Keep holding…',ready:'Release to start',running:'Press any key (or tap) to stop',
+      inspect:'Inspecting. Hold until green, release to start'}[s];
+  }
+  function tick(){timeEl.textContent=fmt(performance.now()-startTs);raf=requestAnimationFrame(tick)}
+  function inspTick(){
+    var left=15-Math.floor((performance.now()-inspTs)/1000);
+    timeEl.textContent=left>0?left:(left>-2?'+2':'DNF');
+    inspRaf=requestAnimationFrame(inspTick);
+  }
+  function press(){
+    if(state==='running'){stop();return}
+    if(state==='idle'&&data.inspect){inspTs=performance.now();setState('inspect');inspTick();return}
+    if(state==='idle'||state==='inspect'){
+      fromInspect=(state==='inspect'); setState('holding');
+      holdTimer=setTimeout(function(){setState('ready')},HOLD_MS);
+    }
+  }
+  function release(){
+    if(state==='holding'){clearTimeout(holdTimer);setState(fromInspect?'inspect':'idle')}
+    else if(state==='ready'){
+      if(data.inspect&&!fromInspect){inspTs=performance.now();setState('inspect');inspTick()}
+      else{
+        inspPen=0;
+        if(fromInspect){
+          cancelAnimationFrame(inspRaf);
+          var e=(performance.now()-inspTs)/1000;
+          inspPen=e>17?'DNF':(e>15?2000:0);
+        }
+        startTs=performance.now();setState('running');tick();
+      }
+    }
+  }
+  function stop(){
+    cancelAnimationFrame(raf);
+    var t=performance.now()-startTs; timeEl.textContent=fmt(t);
+    var prev=solves().slice();
+    solves().push({t:Math.round(t),pen:inspPen,scramble:scramble,p:cs().puzzle,date:Date.now()});
+    save(); checkPB(prev,solves()); render(); newScramble(); setState('idle');
+    if(inspPen===2000) hint.textContent='Inspection overtime: +2 applied';
+    if(inspPen==='DNF') hint.textContent='Inspection over 17 s: DNF';
+  }
+
+  document.addEventListener('keydown',function(e){
+    if(e.repeat) return;
+    var tag=(e.target.tagName||'').toLowerCase();
+    if(state==='running'){e.preventDefault();stop();return}
+    if(e.code==='Space'&&tag!=='select'&&tag!=='button'&&tag!=='input'){e.preventDefault();press()}
+  });
+  document.addEventListener('keyup',function(e){
+    if(e.code==='Space'&&(state==='holding'||state==='ready')){e.preventDefault();release()}
+  });
+  pad.addEventListener('pointerdown',function(e){e.preventDefault();press()});
+  pad.addEventListener('pointerup',function(e){e.preventDefault();release()});
+  pad.addEventListener('pointercancel',function(){if(state==='holding'||state==='ready'){clearTimeout(holdTimer);setState('idle')}});
+  pad.addEventListener('contextmenu',function(e){e.preventDefault()});
+
+  /* ---------- in-page dialogs (native prompt/confirm are blocked in some embeds) ---------- */
+  function dlg(msg,def){
+    return new Promise(function(res){
+      var m=$('modal'), inp=$('mInput'), isText=def!==undefined;
+      $('mTitle').textContent=msg; inp.style.display=isText?'':'none'; inp.value=isText?def:'';
+      m.hidden=false; if(isText){inp.focus();inp.select()}else $('mOk').focus();
+      function done(v){m.hidden=true;$('mOk').onclick=null;$('mCancel').onclick=null;m.onkeydown=null;res(v)}
+      $('mOk').onclick=function(){done(isText?inp.value:true)};
+      $('mCancel').onclick=function(){done(isText?null:false)};
+      m.onkeydown=function(e){
+        if(e.key==='Escape') done(isText?null:false);
+        else if(e.key==='Enter'&&e.target===inp) done(inp.value);
+      };
+    });
+  }
+
+  /* ---------- controls ---------- */
+  function switchTo(id){data.cur=id;save();renderSessions();newScramble(true);render();timeEl.textContent='0.00'}
+  $('session').addEventListener('change',function(e){switchTo(e.target.value);e.target.blur()});
+  $('puzzle').addEventListener('change',function(e){
+    cs().puzzle=e.target.value; save(); newScramble(true); e.target.blur();
+  });
+  $('sNew').addEventListener('click',function(e){
+    e.currentTarget.blur();
+    var type=$('puzzle').value, def=PUZ[type]+' '+(data.sessions.length+1);
+    dlg('New session ('+PUZ[type]+'). Enter a name',def).then(function(name){
+      if(name===null) return;
+      var s={id:uid(),name:name.trim()||def,puzzle:type,solves:[]};
+      data.sessions.push(s); switchTo(s.id);
+    });
+  });
+  $('sRename').addEventListener('click',function(e){
+    e.currentTarget.blur();
+    dlg('Rename session',cs().name).then(function(name){
+      if(name&&name.trim()){cs().name=name.trim();save();renderSessions()}
+    });
+  });
+  $('sDel').addEventListener('click',function(e){
+    e.currentTarget.blur();
+    var s=cs();
+    if(data.sessions.length===1){
+      dlg('This is the only session. Clear all its solves?').then(function(ok){if(ok){s.solves=[];save();render()}});
+      return;
+    }
+    dlg('Delete "'+s.name+'" and all its solves?').then(function(ok){
+      if(!ok) return;
+      data.sessions=data.sessions.filter(function(x){return x!==s});
+      switchTo(data.sessions[0].id);
+    });
+  });
+  $('inspect').addEventListener('change',function(e){data.inspect=e.target.checked;save();if(state==='idle') hint.textContent=idleHint();e.target.blur()});
+  $('undo').addEventListener('click',function(){solves().pop();save();render()});
+  $('clear').addEventListener('click',function(e){
+    e.currentTarget.blur();
+    if(!solves().length) return;
+    dlg('Clear all solves in this session?').then(function(ok){if(ok){cs().solves=[];save();render()}});
+  });
+  $('csv').addEventListener('click',function(){
+    var rows=['No.,Time,Penalty,Event,Scramble,Date'];
+    solves().forEach(function(s,i){
+      rows.push([i+1,fmt(eff(s)),s.pen===2000?'+2':(s.pen==='DNF'?'DNF':''),PUZ[s.p||cs().puzzle],
+        '"'+s.scramble.replace(/\n/g,' ')+'"',new Date(s.date).toISOString()].join(','));
+    });
+    var a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.join('\n')],{type:'text/csv'}));
+    a.download='cube-times-'+cs().name+'.csv'; a.click();
+  });
+  $('theme').addEventListener('click',function(){
+    var cur=document.documentElement.getAttribute('data-theme');
+    var dark=cur?cur==='dark':window.matchMedia('(prefers-color-scheme:dark)').matches;
+    var next=dark?'light':'dark';
+    document.documentElement.setAttribute('data-theme',next);
+    try{localStorage.setItem('cubetimer.theme',next)}catch(e){}
+  });
+
+  $('inspect').checked=!!data.inspect;
+  hint.textContent=idleHint();
+  renderSessions(); newScramble(); render();
+})();
+</script>
+</body>
+</html>
