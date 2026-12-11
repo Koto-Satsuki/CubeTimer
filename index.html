@@ -63,8 +63,6 @@ table{border-collapse:collapse;width:100%}
 .times th{color:var(--link);font-weight:700;border:1px solid var(--line);padding:4px 2px}
 .times td{border:1px solid var(--line);text-align:center;padding:4px 2px;cursor:pointer}
 .times tr:hover td{background:var(--on)}
-.times td.good{color:var(--green)}
-.times td.bad{color:var(--red)}
 .empty{padding:16px;text-align:center;color:var(--muted)}
 #chart{width:100%;height:auto;display:block}
 .ct{fill:var(--muted);font-size:11px;font-family:var(--font)}
@@ -88,13 +86,17 @@ body[data-ps="round"] .panel{border-radius:22px}
 body[data-ps="round"] .ib,body[data-ps="round"] .logo{border-radius:18px}
 body[data-ps="round"] .scrbar{border-radius:0 0 26px 26px}
 
-.pad{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;overflow:auto;
+.pad{flex:1;display:grid;grid-template-rows:minmax(0,1fr) auto minmax(0,1fr);justify-items:center;overflow:hidden;
   user-select:none;-webkit-user-select:none;touch-action:manipulation;cursor:pointer;position:relative;padding:16px;min-height:0}
-.pad>*{flex-shrink:0}
-.pad>.time{margin-top:auto}
-.pad>.hint{margin-bottom:auto}
+.trow{display:flex;justify-content:center;align-items:flex-end;gap:.35em;width:100%;min-width:0}
+.dl{flex:none;font-size:clamp(1.1rem,calc(var(--ts,20) * 1.3px),2.6rem);white-space:nowrap;margin-bottom:.35em;line-height:1}
+.dl.sp{visibility:hidden}
+.dl.good{color:var(--green)}
+.dl.bad{color:var(--red)}
+body.solving .trow .dl{display:none}
+.below{align-self:start;width:100%;min-height:0;max-height:100%;overflow:auto;display:flex;flex-direction:column;align-items:center}
 .time{font-size:max(calc(var(--ts,20) * 2.4px), min(calc(var(--ts,20) * 8.8px), calc(var(--ts,20) * .85vw)));
-  line-height:1;font-weight:400;font-variant-numeric:tabular-nums;width:100%;overflow:hidden;text-align:center;white-space:nowrap}
+  line-height:1;font-weight:400;font-variant-numeric:tabular-nums;flex:0 1 auto;min-width:0;max-width:100%;overflow:hidden;text-align:center;white-space:nowrap}
 .time .dec{font-size:.62em}
 .time .seg{height:.8em;width:auto;max-width:100%;display:block;margin:0 auto}
 body[data-tf="mono"] .time{font-family:ui-monospace,Menlo,Consolas,monospace}
@@ -102,13 +104,15 @@ body[data-tf="serif"] .time{font-family:Georgia,"Times New Roman",serif}
 .pad[data-s="holding"] .time{color:var(--red)}
 .pad[data-s="ready"] .time{color:var(--green)}
 .pad[data-s="inspect"] .time{color:var(--orange)}
-.delta{margin-top:.5rem;font-size:1.4rem;min-height:1.6rem}
-.delta.good{color:var(--green)}
-.delta.bad{color:var(--red)}
 .splits{margin-top:.4rem;color:var(--muted);min-height:1.4rem;text-align:center}
 .aos{margin-top:.8rem;font-size:clamp(1.5rem,4vw,3rem);text-align:center;line-height:1.3}
 .aos[hidden]{display:none}
-.prev{margin-top:.8rem;width:min(240px,70%)}
+.prev{position:absolute;right:12px;bottom:12px;width:min(210px,40%);z-index:1}
+@media (max-width:899px){
+  .pad{grid-template-rows:auto auto auto;align-content:center}
+  .below{max-height:none;overflow:visible;align-self:auto}
+  .prev{position:static;width:min(180px,50%);margin-top:.8rem}
+}
 .prev svg{width:100%;height:auto;display:block}
 .prev[hidden]{display:none}
 .hint{margin-top:1rem;color:var(--muted);font-size:.95rem;text-align:center;padding:0 12px}
@@ -117,7 +121,7 @@ body[data-tf="serif"] .time{font-family:Georgia,"Times New Roman",serif}
   font-weight:700;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s}
 .toast.show{opacity:1}
 body.solving.hidet .side,body.solving.hidet .scrbar,body.solving.hidet .aos,body.solving.hidet .hint,
-body.solving.hidet .prev,body.solving.hidet .delta{opacity:0;pointer-events:none;transition:opacity .15s}
+body.solving.hidet .prev{opacity:0;pointer-events:none;transition:opacity .15s}
 
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
 .modal[hidden]{display:none}
@@ -225,12 +229,18 @@ body.solving.hidet .prev,body.solving.hidet .delta{opacity:0;pointer-events:none
     </div>
     <div class="pad" id="pad" data-s="idle" tabindex="0" role="button" aria-label="Timer">
       <div class="toast" id="toast" role="status"></div>
-      <div class="time" id="time">0.00</div>
-      <div class="delta" id="delta"></div>
-      <div class="splits" id="splits"></div>
-      <div class="aos" id="aos"><div id="curA1"></div><div id="curA2"></div></div>
-      <div class="prev" id="prev" hidden></div>
-      <div class="hint" id="hint"></div>
+      <div></div>
+      <div class="trow">
+        <div class="dl sp" id="dlSp" aria-hidden="true"></div>
+        <div class="time" id="time">0.00</div>
+        <div class="dl" id="delta"></div>
+      </div>
+      <div class="below">
+        <div class="splits" id="splits"></div>
+        <div class="aos" id="aos"><div id="curA1"></div><div id="curA2"></div></div>
+        <div class="hint" id="hint"></div>
+        <div class="prev" id="prev" hidden></div>
+      </div>
     </div>
   </main>
 </div>
@@ -274,10 +284,10 @@ body.solving.hidet .prev,body.solving.hidet .delta{opacity:0;pointer-events:none
     zoom:100, tfont:'sans', tsize:20, theme:'auto', layout:'left', panelStyle:'normal', bgOpacity:25,
     colors:{},
     mode:'timer', pointer:true, stopKey:'any', holdMs:0.3, inspect:'off', voice:'off', volume:100,
-    preview:'insp', upd:'live', phases:1,
+    preview:'idle', upd:'live', phases:1,
     scrSize:15, scrAuto:true, scrMono:false, scrLimit:false, scrAlign:'center', scrWrap:'wrap', prefix:'',
     len3:20, len4:40, len5:60,
-    avg1:5, avg2:12, avg3:100, trim:5, showMo3:false, colA1:true, colA2:true, colDiff:true
+    avg1:5, avg2:12, avg3:100, trim:5, showMo3:false, colA1:true, colA2:true
   };
   var opt=null;
   function mergeOpt(o){
@@ -460,8 +470,9 @@ body.solving.hidet .prev,body.solving.hidet .delta{opacity:0;pointer-events:none
 
   function updatePreview(){
     var el=$('prev'), show=false;
-    if(opt.preview==='always') show=(state!=='running');
+    if(opt.preview==='idle') show=(state!=='running'&&!inInsp);
     else if(opt.preview==='insp') show=inInsp;
+    else if(opt.preview==='always') show=(state!=='running');
     var html=show?CUBE.svg(scrFull(),cs().puzzle):'';
     el.innerHTML=html; el.hidden=!html;
   }
@@ -647,24 +658,12 @@ body.solving.hidet .prev,body.solving.hidet .delta{opacity:0;pointer-events:none
     $('curA1').textContent='ao'+opt.avg1+': '+fmt(avgOf(arr,opt.avg1));
     $('curA2').textContent='ao'+opt.avg2+': '+fmt(avgOf(arr,opt.avg2));
     $('aos').hidden=!opt.avgUnder;
-    $('thead').innerHTML='<tr><th>#</th><th>Time</th>'+(opt.colA1?'<th>ao'+opt.avg1+'</th>':'')+(opt.colA2?'<th>ao'+opt.avg2+'</th>':'')+(opt.colDiff?'<th>Diff</th>':'')+'</tr>';
+    $('thead').innerHTML='<tr><th>#</th><th>Time</th>'+(opt.colA1?'<th>ao'+opt.avg1+'</th>':'')+(opt.colA2?'<th>ao'+opt.avg2+'</th>':'')+'</tr>';
     var body='';
     for(var i=arr.length-1;i>=0;i--){
       body+='<tr data-i="'+i+'"><td>'+(i+1)+'</td><td>'+fmt(eff(arr[i]))+(arr[i].pen===2000?'+':'')+'</td>';
       if(opt.colA1) body+='<td>'+fmt(i>=opt.avg1-1?avgWin(arr.slice(i-opt.avg1+1,i+1)):null)+'</td>';
       if(opt.colA2) body+='<td>'+fmt(i>=opt.avg2-1?avgWin(arr.slice(i-opt.avg2+1,i+1)):null)+'</td>';
-      if(opt.colDiff){
-        var dtxt='-', dcls='';
-        if(i>0){
-          var ea=eff(arr[i]), eb=eff(arr[i-1]);
-          if(ea!==Infinity&&eb!==Infinity){
-            var dd=ea-eb; dtxt=(dd>0?'+':'-')+fmt(Math.abs(dd));
-            var good=(opt.delta==='rg')?dd>0:dd<0;
-            dcls=good?' class="good"':' class="bad"';
-          }
-        }
-        body+='<td'+dcls+'>'+dtxt+'</td>';
-      }
       body+='</tr>';
     }
     $('tbody').innerHTML=body;
@@ -678,7 +677,7 @@ body.solving.hidet .prev,body.solving.hidet .delta{opacity:0;pointer-events:none
 
   /* ---------- modals ---------- */
   var cancelFn=null;
-  function hideModal(){$('modal').hidden=true;$('modal').onkeydown=null;cancelFn=null}
+  function hideModal(){if(document.activeElement&&document.activeElement.blur) document.activeElement.blur();$('modal').hidden=true;$('modal').onkeydown=null;cancelFn=null}
   function modal(title,body,buttons,opts){
     opts=opts||{};
     $('mTitle').textContent=title;
@@ -783,7 +782,7 @@ body.solving.hidet .prev,body.solving.hidet .delta{opacity:0;pointer-events:none
   }
   function startInspect(){
     inspTs=performance.now(); flags={a8:false,a12:false}; inInsp=true;
-    $('delta').textContent=''; $('splits').textContent='';
+    clearDelta(); $('splits').textContent='';
     setState('inspect'); inspTick();
   }
   function inspTick(){
@@ -815,7 +814,7 @@ body.solving.hidet .prev,body.solving.hidet .delta{opacity:0;pointer-events:none
         inspPen=e>17?'DNF':(e>15?2000:0);
       }
       inInsp=false; splits=[];
-      $('delta').textContent=''; $('splits').textContent='';
+      clearDelta(); $('splits').textContent='';
       startTs=performance.now(); setState('running'); tick();
     }
   }
@@ -838,15 +837,18 @@ body.solving.hidet .prev,body.solving.hidet .delta{opacity:0;pointer-events:none
     }
     return prev;
   }
+  function clearDelta(){
+    var d=$('delta'); d.className='dl'; d.textContent=''; $('dlSp').textContent='';
+  }
   function showDelta(prev,s){
-    var d=$('delta'); d.className='delta'; d.textContent='';
+    clearDelta();
     if(opt.delta==='off'||!prev.length) return;
     var a=eff(s), b=eff(prev[prev.length-1]);
     if(a===Infinity||b===Infinity) return;
-    var diff=a-b, faster=diff<0;
-    d.textContent=(diff>0?'+':'-')+fmt(Math.abs(diff));
+    var diff=a-b, faster=diff<0, txt=(diff>0?'+':'-')+fmt(Math.abs(diff));
     var good=(opt.delta==='gr')?faster:!faster;
-    d.className='delta '+(good?'good':'bad');
+    var d=$('delta'); d.textContent=txt; d.className='dl '+(good?'good':'bad');
+    $('dlSp').textContent=txt;
   }
   function stop(){
     cancelAnimationFrame(raf);
@@ -1049,7 +1051,7 @@ body.solving.hidet .prev,body.solving.hidet .delta{opacity:0;pointer-events:none
       {k:'inspect',l:'Inspection',t:'select',o:[['off','Off'],['down','On, counting down from 15'],['up','On, counting up']]},
       {k:'voice',l:'Inspection alert at 8 s and 12 s',t:'select',o:[['off','None'],['beep','Beep'],['voice','Voice']]},
       {k:'volume',l:'Alert volume (1-100)',t:'num',min:1,max:100},
-      {k:'preview',l:'Show scramble preview',t:'select',o:[['off','Never'],['insp','During inspection'],['always','Always']],h:'Available for 2x2x2 and 3x3x3'},
+      {k:'preview',l:'Show scramble preview',t:'select',o:[['off','Never'],['idle','Before the solve'],['insp','During inspection only'],['always','Before the solve and during inspection']],h:'Available for 2x2x2 and 3x3x3. "Before the solve" means while you are not inspecting or timing.'},
       {k:'upd',l:'Timer display while solving',t:'select',o:[['live','Live (every frame)'],['tenths','Every 0.1 s'],['secs','Whole seconds'],['none','Hidden']]},
       {k:'phases',l:'Phases per solve (1-10)',t:'num',min:1,max:10,h:'With more than one phase, press a key at each phase. The last press stops the timer.'}
     ]},
@@ -1072,8 +1074,7 @@ body.solving.hidet .prev,body.solving.hidet .delta{opacity:0;pointer-events:none
       {k:'trim',l:'Trimmed from each end (%)',t:'num',min:0,max:40,h:'5% drops the best and worst solve in Ao5 and Ao12'},
       {k:'showMo3',l:'Show mean of 3',t:'check'},
       {k:'colA1',l:'Show first average in the times list',t:'check'},
-      {k:'colA2',l:'Show second average in the times list',t:'check'},
-      {k:'colDiff',l:'Show the difference from the previous solve in the times list',t:'check'}
+      {k:'colA2',l:'Show second average in the times list',t:'check'}
     ]},
     {id:'data',name:'Data',items:[
       {t:'btn',l:'Export this session',b:'Export CSV',fn:function(){exportCSV()}},
@@ -1143,7 +1144,7 @@ body.solving.hidet .prev,body.solving.hidet .delta{opacity:0;pointer-events:none
     SCHEMA.filter(function(t){return t.id===sTab})[0].items.forEach(function(it){body.appendChild(buildRow(it))});
   }
   function openSettings(){$('smodal').hidden=false;renderSettings();$('sOk').focus()}
-  function closeSettings(){$('smodal').hidden=true}
+  function closeSettings(){if(document.activeElement&&document.activeElement.blur) document.activeElement.blur();$('smodal').hidden=true}
   $('smodal').addEventListener('keydown',function(e){if(e.key==='Escape'&&$('modal').hidden) closeSettings()});
   $('sOk').addEventListener('click',closeSettings);
   $('sBackup').addEventListener('click',exportBackup);
