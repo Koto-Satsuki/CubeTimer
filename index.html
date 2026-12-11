@@ -120,8 +120,11 @@ body[data-tf="serif"] .time{font-family:Georgia,"Times New Roman",serif}
   padding:8px 16px;border-radius:999px;border:2px solid var(--green);background:var(--panel);
   font-weight:700;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s}
 .toast.show{opacity:1}
-body.solving.hidet .side,body.solving.hidet .scrbar,body.solving.hidet .aos,body.solving.hidet .hint,
-body.solving.hidet .prev{opacity:0;pointer-events:none;transition:opacity .15s}
+body.solving.hidet .side,body.solving.hidet .scrbar{display:none}
+body.solving.hidet .app,body.solving.hidet .app.right{grid-template-columns:1fr;height:calc(100dvh / var(--zoom,1))}
+body.solving.hidet .main{order:0;min-height:calc(100dvh / var(--zoom,1))}
+body.solving.hidet .pad{grid-template-rows:minmax(0,1fr) auto minmax(0,1fr);align-content:normal}
+body.solving.hidet .aos,body.solving.hidet .hint,body.solving.hidet .prev{opacity:0;pointer-events:none}
 
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
 .modal[hidden]{display:none}
@@ -135,6 +138,7 @@ body.solving.hidet .prev{opacity:0;pointer-events:none;transition:opacity .15s}
 #mBody p{margin:0 0 8px;line-height:1.5}
 .muted{color:var(--muted)}
 .mbtns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.mbtns .ver{margin-right:auto;align-self:center;color:var(--muted);font-size:.8rem}
 .mbtns .pri{background:var(--blue);border-color:var(--blue);color:#fff}
 .box.wide{width:min(780px,100%);height:min(660px,calc(88dvh / var(--zoom,1)));max-height:none;display:flex;flex-direction:column;overflow:hidden}
 .sgrid{display:grid;grid-template-columns:130px 1fr;gap:12px;flex:1;min-height:0;margin-bottom:12px}
@@ -253,6 +257,7 @@ body.solving.hidet .prev{opacity:0;pointer-events:none;transition:opacity .15s}
       <div class="sbody" id="sBody"></div>
     </div>
     <div class="mbtns">
+      <span class="ver">v4.3 (2026-12-11)</span>
       <button id="sReset">Reset</button>
       <button id="sBackup">Export</button>
       <button id="sOk" class="pri">OK</button>
@@ -317,6 +322,7 @@ body.solving.hidet .prev{opacity:0;pointer-events:none;transition:opacity .15s}
       try{var th=localStorage.getItem('cubetimer.theme'); if(th) o.theme=th}catch(e){}
     }
     opt=mergeOpt(o); d.opt=opt;
+    if((d.optVer||0)<3){opt.preview='idle'; if(opt.delta==='off') opt.delta='gr'; d.optVer=3}
     return d;
   }
   var data=load();
@@ -815,6 +821,7 @@ body.solving.hidet .prev{opacity:0;pointer-events:none;transition:opacity .15s}
       }
       inInsp=false; splits=[];
       clearDelta(); $('splits').textContent='';
+      window.scrollTo(0,0);
       startTs=performance.now(); setState('running'); tick();
     }
   }
